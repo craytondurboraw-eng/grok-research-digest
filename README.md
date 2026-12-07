@@ -22,7 +22,7 @@ Without an API key it still works: it fetches the papers and writes the digest w
 ```bash
 # Python 3.11+, no third-party dependencies
 cp topics.example.json topics.json   # then edit the topics
-export XAI_API_KEY=...               # optional; enables Grok summaries
+export XAI_API_KEY=<redacted>
 python3 digest.py --days 7 --max-results 10
 ```
 
@@ -40,10 +40,14 @@ The Grok model is set with `GROK_MODEL` (default: `grok-4-fast`); check the xAI 
 
 `topics.example.json` ships with two example topics — MASLD / liver fibrosis research, and AI model releases — because those are what the maintainer actually follows. Replace them with your own.
 
+## Scheduled runs
+
+A GitHub Actions workflow (`.github/workflows/digest.yml`) runs the digest daily at 01:00 UTC and commits the result to `digests/`. It uses `topics.json` if present, otherwise `topics.example.json`. To get the AI-ranked summaries in scheduled runs, add your xAI key as a repository secret named `XAI_API_KEY` (Settings → Secrets and variables → Actions); without it the workflow still publishes a fetch-only digest.
+
 ## Roadmap
 
 - [ ] bioRxiv / medRxiv and PubMed sources
-- [ ] Scheduled runs via GitHub Actions, digest committed back to the repo
+- [x] Scheduled runs via GitHub Actions, digest committed back to the repo
 - [ ] Deduplication against previous digests
 - [ ] Relevance feedback: mark papers and tune ranking over time
 
