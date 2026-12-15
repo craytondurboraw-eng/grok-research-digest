@@ -13,6 +13,8 @@ import argparse
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -43,8 +45,20 @@ def fetch_arxiv(query, max_results):
     req = urllib.request.Request(
         f"{ARXIV_API}?{params}", headers={"User-Agent": "grok-research-digest/0.1"}
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        root = ET.fromstring(resp.read())
+    # arXiv rate-limits shared CI IPs; retry transient failures with backoff
+    # instead of failing the whole digest on one hiccup.
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                root = ET.fromstring(resp.read())
+            break
+        except (urllib.error.URLError, TimeoutError, ET.ParseError) as exc:
+            if attempt == 3:
+                raise
+            delay = 5 * (2 ** attempt)
+            print(f"arXiv fetch failed ({exc}); retrying in {delay}s",
+                  file=sys.stderr)
+            time.sleep(delay)
     papers = []
     for entry in root.findall(f"{ATOM}entry"):
         title = " ".join((entry.findtext(f"{ATOM}title") or "").split())
@@ -146,7 +160,9 @@ def main(argv=None):
     model = os.environ.get("GROK_MODEL", "grok-4-fast")
     date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     sections = []
-    for t in topics:
+    for i, t in enumerate(topics):
+        if i:
+            time.sleep(3)  # arXiv asks for >=3s between API calls
         papers = recent(fetch_arxiv(t["query"], args.max_results), args.days)
         print(f"{t['name']}: {len(papers)} new papers", file=sys.stderr)
         if api_key and not args.dry_run and papers:
